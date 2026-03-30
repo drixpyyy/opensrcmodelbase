@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neuron · Live Neural Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ─── Variables ─────────────────────────────────────────────────────────── */
+:root {
+  --cream:#F5F0E8; --white:#FDFCFA;
+  --accent:#C47A52; --accent-l:#E8C5A8; --accent-m:#D4956E;
+  --ink:#1E1814; --ink-m:#7A6A5A; --ink-f:#B8A898;
+  --surface:rgba(253,252,250,.88); --surf-alt:rgba(245,240,232,.55);
+  --border:rgba(180,150,120,.18); --border-s:rgba(180,150,120,.32);
+  --shadow:rgba(120,90,60,.12);
+  --green:#7BAE84; --red:#C47A7A;
+  --code-bg:#1A1410; --code-txt:#EAE4DA;
+  --sb:220px; --cp:272px;
+}
+
+/* ─── Reset ──────────────────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+button,input,textarea,select{font-family:inherit;}
+
+/* ─── Body / blobs ───────────────────────────────────────────────────────── */
+body{
+  font-family:'DM Sans',sans-serif;
+  background:var(--cream);
+  height:100dvh;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;position:relative;
+}
+.blobs{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;}
+.blob{position:absolute;border-radius:50%;filter:blur(72px);opacity:.32;animation:drift linear infinite;}
+.b1{width:520px;height:520px;background:radial-gradient(#E8C4A0,#D4956E);top:-130px;left:-100px;animation-duration:30s;}
+.b2{width:380px;height:380px;background:radial-gradient(#C8D8C0,#A8C098);bottom:-80px;right:-60px;animation-duration:36s;animation-delay:-12s;}
+.b3{width:270px;height:270px;background:radial-gradient(#D4C4B8,#C4B0A0);top:38%;left:58%;animation-duration:24s;animation-delay:-6s;}
+.b4{width:190px;height:190px;background:radial-gradient(#E0C8A8,#C8A880);top:18%;right:8%;animation-duration:19s;animation-delay:-16s;}
+@keyframes drift{
+  0%  {transform:translate(0,0) rotate(0deg) scale(1);}
+  25% {transform:translate(28px,-42px) rotate(90deg) scale(1.05);}
+  50% {transform:translate(-18px,48px) rotate(180deg) scale(.95);}
+  75% {transform:translate(38px,18px) rotate(270deg) scale(1.02);}
+  100%{transform:translate(0,0) rotate(360deg) scale(1);}
+}
+body::after{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");pointer-events:none;z-index:1;opacity:.45;}
+
+/* ─── Shell ──────────────────────────────────────────────────────────────── */
+.shell{
+  position:relative;z-index:2;
+  width:96vw;max-width:1160px;
+  height:94dvh;max-height:860px;
+  display:flex;flex-direction:column;
+  background:var(--surface);
+  backdrop-filter:blur(28px) saturate(1.5);
+  -webkit-backdrop-filter:blur(28px) saturate(1.5);
+  border-radius:26px;border:1px solid var(--border);
+  box-shadow:0 2px 4px var(--shadow),0 10px 28px var(--shadow),0 40px 90px rgba(100,70,40,.09),inset 0 1px 0 rgba(255,255,255,.7);
+  overflow:hidden;
+  animation:shellIn .75s cubic-bezier(.16,1,.3,1) both;
+}
+@keyframes shellIn{from{opacity:0;transform:translateY(26px) scale(.97);}to{opacity:1;transform:none;}}
+
+/* ─── Header ─────────────────────────────────────────────────────────────── */
+.hdr{
+  display:flex;align-items:center;gap:10px;
+  padding:14px 20px;
+  background:rgba(253,252,250,.65);
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.wordmark{font-family:'Cormorant Garamond',serif;font-size:1.65rem;font-weight:600;color:var(--ink);letter-spacing:-.02em;line-height:1;}
+.wordmark em{font-style:italic;color:var(--accent);}
+.hdr-sub{font-size:.65rem;color:var(--ink-f);letter-spacing:.07em;text-transform:uppercase;margin-top:3px;}
+.hdr-gap{flex:1;}
+.hdr-status{display:flex;align-items:center;gap:6px;font-size:.7rem;color:var(--ink-m);font-weight:300;}
+.dot{width:7px;height:7px;border-radius:50%;background:#C0B8B0;transition:background .5s;}
+.dot.train{background:var(--accent);animation:pDot 1.4s ease-in-out infinite;}
+.dot.ready{background:var(--green);animation:none;}
+@keyframes pDot{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.35;transform:scale(.65);}}
+.icon-btn{
+  width:34px;height:34px;border-radius:10px;border:1px solid var(--border);
+  background:rgba(245,240,232,.6);color:var(--ink-m);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:all .18s;
+  flex-shrink:0;
+}
+.icon-btn:hover{background:rgba(196,122,82,.1);border-color:rgba(196,122,82,.35);color:var(--accent);}
+.icon-btn.active{background:rgba(196,122,82,.15);border-color:var(--accent);color:var(--accent);}
+
+/* ─── Training bar ───────────────────────────────────────────────────────── */
+.train-wrap{
+  flex-shrink:0;padding:8px 20px;
+  background:rgba(245,240,232,.45);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:12px;
+  transition:max-height .5s ease,opacity .5s,padding .5s;max-height:40px;overflow:hidden;
+}
+.train-wrap.gone{max-height:0;opacity:0;padding:0 20px;}
+.train-lbl{font-size:.65rem;color:var(--ink-f);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;}
+.train-track{flex:1;height:3px;background:rgba(180,150,120,.18);border-radius:99px;position:relative;}
+.train-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--accent-l),var(--accent));border-radius:99px;transition:width .3s ease;position:relative;}
+.train-fill::after{content:'';position:absolute;right:-1px;top:50%;transform:translateY(-50%);width:8px;height:8px;background:var(--accent);border-radius:50%;box-shadow:0 0 0 3px rgba(196,122,82,.25);}
+.train-pct{font-size:.68rem;color:var(--ink-m);font-variant-numeric:tabular-nums;min-width:28px;text-align:right;}
+
+/* ─── Content area (3 panels) ───────────────────────────────────────────── */
+.content{display:flex;flex:1;overflow:hidden;position:relative;}
+
+/* ─── Sidebar ────────────────────────────────────────────────────────────── */
+.sidebar{
+  width:var(--sb);flex-shrink:0;
+  border-right:1px solid var(--border);
+  overflow-y:auto;overflow-x:hidden;
+  background:rgba(245,240,232,.45);
+  transition:max-width .32s cubic-bezier(.16,1,.3,1),opacity .28s;
+  max-width:var(--sb);
+}
+.sidebar.closed{max-width:0;opacity:0;border:none;}
+.sidebar::-webkit-scrollbar{width:3px;}
+.sidebar::-webkit-scrollbar-thumb{background:var(--accent-l);border-radius:99px;}
+.sb-section{padding:14px 16px;border-bottom:1px solid var(--border);}
+.sb-section:last-child{border:none;}
+.sb-title{font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-f);margin-bottom:10px;font-weight:400;}
+
+/* Presets */
+.presets-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.preset-btn{
+  background:rgba(253,252,250,.7);border:1px solid var(--border);border-radius:10px;
+  padding:8px 6px;text-align:center;cursor:pointer;transition:all .18s;
+  font-size:.72rem;color:var(--ink-m);line-height:1.2;
+}
+.preset-btn:hover{border-color:var(--accent-m);color:var(--accent);background:rgba(196,122,82,.07);}
+.preset-btn.active{border-color:var(--accent);background:rgba(196,122,82,.12);color:var(--accent);font-weight:500;}
+.preset-btn .pname{font-size:.78rem;font-weight:500;display:block;color:var(--ink);}
+.preset-btn.active .pname{color:var(--accent);}
+.preset-btn .pdesc{font-size:.6rem;color:var(--ink-f);margin-top:2px;display:block;}
+
+/* Sliders */
+.slider-row{margin-bottom:10px;}
+.slider-row:last-child{margin-bottom:0;}
+.slider-lbl{display:flex;justify-content:space-between;font-size:.7rem;color:var(--ink-m);margin-bottom:4px;}
+.slider-lbl span:last-child{color:var(--accent);font-variant-numeric:tabular-nums;font-size:.68rem;}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;
+  width:100%;height:3px;border-radius:99px;
+  background:rgba(180,150,120,.2);outline:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:14px;height:14px;border-radius:50%;
+  background:var(--accent);border:2px solid var(--white);
+  box-shadow:0 1px 4px var(--shadow);transition:transform .15s;
+}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.25);}
+
+/* AI Overview accordion */
+.overview-item{border-bottom:1px solid var(--border);}
+.overview-item:last-child{border:none;}
+.overview-item details summary{
+  list-style:none;padding:9px 0;cursor:pointer;
+  font-size:.76rem;font-weight:500;color:var(--ink-m);
+  display:flex;align-items:center;justify-content:space-between;
+  user-select:none;
+}
+.overview-item details summary::after{content:'›';font-size:.9rem;transition:transform .2s;}
+.overview-item details[open] summary::after{transform:rotate(90deg);}
+.overview-item details summary::-webkit-details-marker{display:none;}
+.ov-body{font-size:.71rem;line-height:1.6;color:var(--ink-m);padding-bottom:10px;}
+.ov-body strong{color:var(--ink);font-weight:500;}
+.ov-tag{display:inline-block;background:rgba(196,122,82,.1);border:1px solid rgba(196,122,82,.2);border-radius:4px;padding:1px 5px;font-family:'JetBrains Mono',monospace;font-size:.64rem;color:var(--accent);}
+
+/* Reasoning toggle */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;font-size:.74rem;color:var(--ink-m);}
+.toggle{position:relative;width:36px;height:20px;}
+.toggle input{opacity:0;width:0;height:0;}
+.toggle-track{position:absolute;inset:0;background:rgba(180,150,120,.3);border-radius:99px;transition:.25s;}
+.toggle input:checked~.toggle-track{background:var(--accent);}
+.toggle-thumb{position:absolute;top:3px;left:3px;width:14px;height:14px;background:#fff;border-radius:50%;transition:.25s;box-shadow:0 1px 3px var(--shadow);}
+.toggle input:checked~.toggle-track~.toggle-thumb{transform:translateX(16px);}
+
+/* ─── Chat main ──────────────────────────────────────────────────────────── */
+.chat-main{flex:1;overflow-y:auto;padding:20px 22px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth;}
+.chat-main::-webkit-scrollbar{width:4px;}
+.chat-main::-webkit-scrollbar-thumb{background:var(--accent-l);border-radius:99px;}
+
+/* Messages */
+.msg{display:flex;flex-direction:column;max-width:80%;animation:msgIn .38s cubic-bezier(.16,1,.3,1) both;}
+@keyframes msgIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
+.msg.user{align-self:flex-end;align-items:flex-end;}
+.msg.bot {align-self:flex-start;align-items:flex-start;}
+.bubble{padding:10px 16px;border-radius:20px;line-height:1.55;font-size:.875rem;word-break:break-word;}
+.msg.user .bubble{background:var(--ink);color:var(--cream);border-bottom-right-radius:5px;}
+.msg.bot  .bubble{background:rgba(255,255,255,.88);color:var(--ink);border:1px solid var(--border);border-bottom-left-radius:5px;box-shadow:0 2px 12px var(--shadow);}
+.msg-time{font-size:.6rem;color:var(--ink-f);margin-top:4px;font-weight:300;}
+
+/* Code blocks inside bubbles */
+.code-block{margin:8px 0;border-radius:10px;overflow:hidden;background:var(--code-bg);border:1px solid rgba(255,255,255,.08);}
+.code-hdr{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;background:rgba(255,255,255,.05);}
+.code-lang{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:rgba(234,228,218,.5);letter-spacing:.06em;text-transform:uppercase;}
+.code-actions{display:flex;gap:5px;}
+.code-act-btn{
+  background:rgba(255,255,255,.07);border:none;border-radius:5px;
+  padding:3px 8px;font-size:.62rem;color:rgba(234,228,218,.6);cursor:pointer;
+  font-family:'DM Sans',sans-serif;transition:.15s;
+}
+.code-act-btn:hover{background:rgba(196,122,82,.25);color:var(--accent-l);}
+pre.code-pre{padding:10px 12px;margin:0;overflow-x:auto;font-family:'JetBrains Mono',monospace;font-size:.75rem;line-height:1.6;color:var(--code-txt);}
+pre.code-pre::-webkit-scrollbar{height:3px;}
+pre.code-pre::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);}
+code.inline-code{font-family:'JetBrains Mono',monospace;font-size:.8em;background:rgba(196,122,82,.12);border:1px solid rgba(196,122,82,.2);border-radius:4px;padding:1px 5px;color:var(--accent);}
+
+/* Reasoning trace */
+.reasoning{margin-top:5px;}
+.reasoning details summary{
+  list-style:none;font-size:.65rem;color:var(--ink-f);cursor:pointer;
+  display:inline-flex;align-items:center;gap:4px;user-select:none;
+  padding:3px 8px;border-radius:99px;border:1px solid var(--border);
+  background:rgba(245,240,232,.5);transition:.15s;
+}
+.reasoning details summary:hover{border-color:var(--accent-m);color:var(--accent);}
+.reasoning details summary::-webkit-details-marker{display:none;}
+.reasoning details summary::before{content:'⬡';font-size:.55rem;}
+.trace-stages{margin-top:8px;display:flex;flex-direction:column;gap:6px;}
+.trace-stage{background:rgba(245,240,232,.6);border:1px solid var(--border);border-radius:10px;padding:7px 10px;}
+.trace-lbl{font-size:.6rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent-m);font-weight:500;margin-bottom:3px;}
+.trace-txt{font-size:.72rem;color:var(--ink-m);line-height:1.45;font-family:'JetBrains Mono',monospace;white-space:pre-wrap;word-break:break-all;}
+
+/* Typing + sample tag */
+.typing-bubble{
+  align-self:flex-start;background:rgba(255,255,255,.88);
+  border:1px solid var(--border);border-radius:20px;border-bottom-left-radius:5px;
+  padding:12px 16px;display:flex;gap:5px;align-items:center;
+  box-shadow:0 2px 12px var(--shadow);animation:msgIn .38s cubic-bezier(.16,1,.3,1) both;
+}
+.typing-bubble span{width:5px;height:5px;background:var(--ink-f);border-radius:50%;animation:tdot 1.3s ease-in-out infinite;}
+.typing-bubble span:nth-child(2){animation-delay:.18s;}
+.typing-bubble span:nth-child(3){animation-delay:.36s;}
+@keyframes tdot{0%,60%,100%{transform:translateY(0);opacity:.35;}30%{transform:translateY(-5px);opacity:1;}}
+.sample-tag{
+  align-self:center;font-size:.66rem;color:var(--ink-f);
+  background:rgba(196,122,82,.07);border:1px solid rgba(196,122,82,.14);
+  border-radius:99px;padding:3px 11px;font-style:italic;
+  max-width:90%;text-align:center;
+}
+
+/* ─── Console panel ──────────────────────────────────────────────────────── */
+.console-panel{
+  width:var(--cp);flex-shrink:0;
+  border-left:1px solid var(--border);
+  display:flex;flex-direction:column;
+  background:rgba(26,20,16,.97);
+  transition:max-width .32s cubic-bezier(.16,1,.3,1),opacity .28s;
+  max-width:var(--cp);
+  color:var(--code-txt);
+}
+.console-panel.closed{max-width:0;opacity:0;border:none;}
+.con-hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.07);
+  flex-shrink:0;
+}
+.con-hdr-title{font-family:'JetBrains Mono',monospace;font-size:.72rem;color:rgba(234,228,218,.5);letter-spacing:.06em;}
+.con-stop-btn{
+  background:rgba(196,122,122,.15);border:1px solid rgba(196,122,122,.3);
+  border-radius:5px;padding:2px 8px;font-size:.62rem;color:#C47A7A;cursor:pointer;
+  font-family:'DM Sans',sans-serif;transition:.15s;
+}
+.con-stop-btn:hover{background:rgba(196,122,122,.28);}
+.canvas-wrap{flex-shrink:0;background:#111;border-bottom:1px solid rgba(255,255,255,.07);display:none;justify-content:center;padding:8px;}
+.canvas-wrap.visible{display:flex;}
+#sandboxCanvas{border-radius:6px;max-width:100%;}
+.con-log{flex:1;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:3px;font-family:'JetBrains Mono',monospace;font-size:.72rem;}
+.con-log::-webkit-scrollbar{width:3px;}
+.con-log::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);}
+.con-entry{line-height:1.45;padding:2px 0;word-break:break-all;}
+.con-entry.log  {color:rgba(234,228,218,.85);}
+.con-entry.warn {color:#D4AA70;}
+.con-entry.error{color:#C47A7A;}
+.con-entry.sys  {color:rgba(196,122,82,.7);font-style:italic;}
+.con-entry::before{opacity:.45;margin-right:6px;}
+.con-entry.log::before  {content:'›';}
+.con-entry.warn::before {content:'⚠';}
+.con-entry.error::before{content:'✖';}
+.con-entry.sys::before  {content:'◆';}
+.con-tmpls{display:flex;flex-wrap:wrap;gap:4px;padding:7px 10px;border-top:1px solid rgba(255,255,255,.06);flex-shrink:0;}
+.tmpl-btn{
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+  border-radius:5px;padding:3px 8px;font-size:.62rem;
+  color:rgba(234,228,218,.55);cursor:pointer;font-family:'DM Sans',sans-serif;transition:.15s;
+}
+.tmpl-btn:hover{background:rgba(196,122,82,.2);border-color:rgba(196,122,82,.35);color:var(--accent-l);}
+.con-editor-wrap{flex-shrink:0;border-top:1px solid rgba(255,255,255,.07);padding:8px 10px;}
+#codeEditor{
+  width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.08);
+  border-radius:8px;padding:8px;
+  font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--code-txt);
+  resize:none;outline:none;line-height:1.55;min-height:64px;
+  transition:border-color .2s;
+}
+#codeEditor:focus{border-color:rgba(196,122,82,.4);}
+.con-btns{display:flex;gap:6px;margin-top:7px;}
+.con-btn{
+  border:none;border-radius:7px;padding:5px 12px;font-size:.7rem;cursor:pointer;
+  font-family:'DM Sans',sans-serif;font-weight:500;transition:all .15s;
+}
+.con-btn.run {background:rgba(123,174,132,.2);border:1px solid rgba(123,174,132,.35);color:var(--green);}
+.con-btn.run:hover{background:rgba(123,174,132,.32);}
+.con-btn.clr{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:rgba(234,228,218,.5);}
+.con-btn.clr:hover{background:rgba(255,255,255,.12);}
+
+/* ─── Input row ──────────────────────────────────────────────────────────── */
+.input-row{
+  flex-shrink:0;padding:12px 18px;
+  border-top:1px solid var(--border);
+  background:rgba(253,252,250,.6);
+  display:flex;align-items:center;gap:9px;
+}
+.input-row input{
+  flex:1;background:rgba(245,240,232,.7);
+  border:1px solid var(--border);border-radius:99px;
+  padding:10px 18px;font-size:.875rem;font-weight:300;color:var(--ink);outline:none;
+  transition:border-color .2s,box-shadow .2s;
+}
+.input-row input::placeholder{color:var(--ink-f);}
+.input-row input:focus{border-color:rgba(196,122,82,.4);box-shadow:0 0 0 3px rgba(196,122,82,.09);background:rgba(255,255,255,.85);}
+.input-row input:disabled{opacity:.4;cursor:not-allowed;}
+.btn-send{
+  background:var(--ink);color:var(--cream);border:none;border-radius:99px;
+  padding:10px 20px;font-size:.82rem;font-weight:500;cursor:pointer;
+  transition:.18s;white-space:nowrap;
+}
+.btn-send:hover{background:#2E2620;}
+.btn-send:active{transform:scale(.96);}
+.btn-send:disabled{opacity:.4;cursor:not-allowed;pointer-events:none;}
+.btn-clr{
+  width:38px;height:38px;border-radius:10px;border:1px solid var(--border);
+  background:rgba(245,240,232,.6);color:var(--ink-m);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:.18s;flex-shrink:0;
+}
+.btn-clr:hover{background:rgba(196,122,82,.1);border-color:rgba(196,122,82,.3);color:var(--accent);}
+.btn-clr:disabled{opacity:.35;cursor:not-allowed;pointer-events:none;}
+
+/* ─── Fine-tune row ──────────────────────────────────────────────────────── */
+.ft-row{
+  flex-shrink:0;display:flex;align-items:center;gap:9px;
+  padding:8px 18px 11px;background:rgba(245,240,232,.38);
+  border-top:1px solid rgba(180,150,120,.1);
+}
+.ft-row textarea{
+  flex:1;background:transparent;border:none;border-bottom:1px solid rgba(180,150,120,.22);
+  padding:3px 0;font-size:.74rem;font-weight:300;color:var(--ink-m);resize:none;outline:none;line-height:1.4;
+  transition:border-color .2s;
+}
+.ft-row textarea::placeholder{color:var(--ink-f);font-style:italic;}
+.ft-row textarea:focus{border-color:var(--accent-m);color:var(--ink);}
+.ft-row textarea:disabled{opacity:.35;}
+.ft-status{font-size:.67rem;color:var(--accent);font-style:italic;white-space:nowrap;}
+.btn-tune{
+  background:none;border:1px solid var(--border);border-radius:99px;
+  padding:4px 13px;font-size:.68rem;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--ink-m);cursor:pointer;transition:.18s;white-space:nowrap;
+}
+.btn-tune:hover{border-color:var(--accent-m);color:var(--accent);}
+.btn-tune:disabled{opacity:.35;cursor:not-allowed;}
+
+/* ─── Mobile tab bar ─────────────────────────────────────────────────────── */
+.mob-tabs{display:none;}
+@media(max-width:700px){
+  .mob-tabs{
+    display:flex;flex-shrink:0;
+    border-top:1px solid var(--border);
+    background:rgba(253,252,250,.8);
+  }
+  .mob-tab{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:8px 4px;font-size:.65rem;color:var(--ink-f);cursor:pointer;transition:.18s;gap:3px;
+    border:none;background:none;
+  }
+  .mob-tab svg{width:18px;height:18px;}
+  .mob-tab.active{color:var(--accent);}
+  .mob-tab.active svg{stroke:var(--accent);}
+}
+
+/* ─── Mobile layout overrides ────────────────────────────────────────────── */
+@media(max-width:700px){
+  .shell{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;border:none;}
+  :root{--sb:100%;--cp:100%;}
+  .content{position:relative;}
+  .sidebar{
+    position:absolute;inset:0;z-index:10;
+    max-width:none;width:100%;border:none;
+    transform:translateX(-100%);opacity:1;
+    transition:transform .32s cubic-bezier(.16,1,.3,1);
+  }
+  .sidebar.mob-open{transform:translateX(0);}
+  .sidebar.closed{max-width:none;opacity:1;border:none;transform:translateX(-100%);}
+  .console-panel{
+    position:absolute;inset:0;z-index:10;
+    max-width:none;width:100%;border:none;
+    transform:translateX(100%);opacity:1;
+    transition:transform .32s cubic-bezier(.16,1,.3,1);
+  }
+  .console-panel.mob-open{transform:translateX(0);}
+  .console-panel.closed{max-width:none;opacity:1;border:none;transform:translateX(100%);}
+  .chat-main{padding:14px 14px;}
+  .hdr{padding:11px 14px;}
+  .input-row{padding:10px 12px;}
+  .ft-row{padding:7px 12px 10px;}
+  /* hide desktop toggles on mobile */
+  .hdr .icon-btn.sb-toggle,.hdr .icon-btn.con-toggle{display:none;}
+}
+
+/* ─── Scrollbar global ───────────────────────────────────────────────────── */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--accent-l);border-radius:99px;}
+</style>
+<base target="_blank">
+</head>
+<body>
+
+<!-- Blobs -->
+<div class="blobs">
+  <div class="blob b1"></div><div class="blob b2"></div>
+  <div class="blob b3"></div><div class="blob b4"></div>
+</div>
+
+<!-- Shell -->
+<div class="shell">
+
+  <!-- Header -->
+  <div class="hdr">
+    <div>
+      <div class="wordmark">Neur<em>on</em></div>
+      <div class="hdr-sub">32-unit LSTM · Character-level · Real backpropagation</div>
+    </div>
+    <div class="hdr-gap"></div>
+    <div class="hdr-status">
+      <div class="dot train" id="statusDot"></div>
+      <span id="statusLbl">Training…</span>
+    </div>
+    <!-- Desktop toggles -->
+    <button class="icon-btn sb-toggle" id="sbToggle" title="Toggle controls" onclick="toggleSidebar()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+    </button>
+    <button class="icon-btn con-toggle" id="conToggle" title="Toggle console" onclick="toggleConsole()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+    </button>
+  </div>
+
+  <!-- Training bar -->
+  <div class="train-wrap" id="trainWrap">
+    <span class="train-lbl">Learning</span>
+    <div class="train-track"><div class="train-fill" id="trainFill"></div></div>
+    <span class="train-pct" id="trainPct">0%</span>
+  </div>
+
+  <!-- 3-panel content area -->
+  <div class="content">
+
+    <!-- Sidebar: controls + AI overview -->
+    <div class="sidebar" id="sidebar">
+
+      <!-- Presets -->
+      <div class="sb-section">
+        <div class="sb-title">Presets</div>
+        <div class="presets-grid" id="presetsGrid"></div>
+      </div>
+
+      <!-- Sliders -->
+      <div class="sb-section">
+        <div class="sb-title">Generation Params</div>
+        <div id="slidersWrap"></div>
+      </div>
+
+      <!-- Reasoning toggle -->
+      <div class="sb-section">
+        <div class="sb-title">Options</div>
+        <div class="toggle-row">
+          <span>Show reasoning trace</span>
+          <label class="toggle">
+            <input type="checkbox" id="reasoningToggle">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+      </div>
+
+      <!-- AI Overview -->
+      <div class="sb-section">
+        <div class="sb-title">How This AI Works</div>
+        <div id="aiOverview"></div>
+      </div>
+
+    </div><!-- /sidebar -->
+
+    <!-- Chat -->
+    <div class="chat-main" id="chatMain">
+      <div class="msg bot">
+        <div class="bubble">Training a real LSTM neural network in your browser — no server, no APIs. Ready in about 20 seconds.</div>
+        <span class="msg-time">just now</span>
+      </div>
+    </div>
+
+    <!-- Console panel -->
+    <div class="console-panel closed" id="consolePanel">
+      <div class="con-hdr">
+        <span class="con-hdr-title">&gt;_ sandbox</span>
+        <button class="con-stop-btn" onclick="stopCode()">■ stop</button>
+      </div>
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="sandboxCanvas" width="240" height="180"></canvas>
+      </div>
+      <div class="con-log" id="conLog">
+        <div class="con-entry sys">Console ready — type JS below or pick a template.</div>
+      </div>
+      <div class="con-tmpls">
+        <button class="tmpl-btn" onclick="loadTemplate('hello')">Hello World</button>
+        <button class="tmpl-btn" onclick="loadTemplate('ball')">Bounce</button>
+        <button class="tmpl-btn" onclick="loadTemplate('snake')">Snake</button>
+        <button class="tmpl-btn" onclick="loadTemplate('lissajous')">Lissajous</button>
+        <button class="tmpl-btn" onclick="loadTemplate('fractal')">Fractal</button>
+      </div>
+      <div class="con-editor-wrap">
+        <textarea id="codeEditor" spellcheck="false" placeholder="// Write JavaScript here…&#10;console.log('hello world');"></textarea>
+        <div class="con-btns">
+          <button class="con-btn run" onclick="runEditorCode()">▶ Run</button>
+          <button class="con-btn clr" onclick="clearConsole()">Clear log</button>
+        </div>
+      </div>
+    </div><!-- /console -->
+
+  </div><!-- /content -->
+
+  <!-- Input row -->
+  <div class="input-row">
+    <input type="text" id="userInput" placeholder="Type a message… or /run [js code]" disabled>
+    <button class="btn-clr" id="clearBtn" disabled title="Clear chat" onclick="clearChat()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+    </button>
+    <button class="btn-send" id="sendBtn" disabled onclick="handleInput()">Send</button>
+  </div>
+
+  <!-- Fine-tune row -->
+  <div class="ft-row">
+    <textarea id="ftText" rows="1" placeholder="Paste text to fine-tune the model…" disabled></textarea>
+    <span class="ft-status" id="ftStatus"></span>
+    <button class="btn-tune" id="ftBtn" disabled onclick="fineTune()">Fine-tune</button>
+  </div>
+
+  <!-- Mobile tab bar -->
+  <div class="mob-tabs">
+    <button class="mob-tab active" id="tabChat" onclick="setMobTab('chat')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+      Chat
+    </button>
+    <button class="mob-tab" id="tabCtrl" onclick="setMobTab('controls')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M12 2v2M12 20v2M20 12h2M2 12h2M19.07 19.07l-1.41-1.41M4.93 19.07l1.41-1.41"/></svg>
+      Controls
+    </button>
+    <button class="mob-tab" id="tabCon" onclick="setMobTab('console')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      Console
+    </button>
+  </div>
+
+</div><!-- /shell -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+//  SECTION 1 — CONFIG & PARAMS
+// ═══════════════════════════════════════════════════════════════════════════
+const params = { temp:0.75, noise:0.02, repPenalty:1.3, maxLen:130 };
+let reasoningOn = false;
+let trained = false;
+
+const PRESETS = {
+  balanced:{ label:'Balanced', sub:'default',     temp:.75, noise:.02, repPenalty:1.3,  maxLen:130 },
+  creative:{ label:'Creative', sub:'expressive',  temp:1.1,  noise:.07, repPenalty:1.1, maxLen:180 },
+  precise: { label:'Precise',  sub:'deterministic',temp:.42, noise:0,  repPenalty:1.65, maxLen:100 },
+  poetic:  { label:'Poetic',   sub:'lyrical',     temp:.9,  noise:.04, repPenalty:1.15, maxLen:160 },
+  explorer:{ label:'Explorer', sub:'wild',        temp:1.4,  noise:.13, repPenalty:1.0, maxLen:200 },
+};
+
+const SLIDERS = [
+  { key:'temp',       label:'Temperature',       min:.1,  max:2.0, step:.05, fmt:v=>v.toFixed(2) },
+  { key:'noise',      label:'Noise',             min:0,   max:.3,  step:.01, fmt:v=>v.toFixed(2) },
+  { key:'repPenalty', label:'Repetition Penalty',min:1.0, max:2.0, step:.05, fmt:v=>v.toFixed(2) },
+  { key:'maxLen',     label:'Max Length',        min:40,  max:300, step:10,  fmt:v=>Math.round(v)+'ch' },
+];
+
+const AI_OVERVIEW = [
+  {
+    title:'Tokenization',
+    body:`This model uses <strong>character-level tokenization</strong> — your text is split into individual characters, each mapped to an index in a 49-symbol vocabulary <span class="ov-tag">a-z, 0-9, .,!?…</span>. Unlike word-level models, this requires no tokenizer and can handle any input, but must learn language structure from scratch at the character level.`
+  },
+  {
+    title:'LSTM Architecture',
+    body:`Each LSTM cell has three learned gates: a <strong>forget gate</strong> <span class="ov-tag">f = σ(W·[h,x]+b)</span> that decides what to erase, an <strong>input gate</strong> that writes new info, and an <strong>output gate</strong> that controls what is exposed. A cell state C flows between timesteps, enabling long-range memory. This model: <strong>32 hidden units</strong>, ~50K parameters.`
+  },
+  {
+    title:'Forward Pass',
+    body:`At each step, the cell computes new state from current character <span class="ov-tag">x</span> and previous hidden state <span class="ov-tag">h</span>. The cell state updates as <span class="ov-tag">C = f·C_prev + i·C̃</span>, and the output is <span class="ov-tag">h = o·tanh(C)</span>. The hidden state <strong>h</strong> is then projected to 49 logits via a linear layer — one score per character.`
+  },
+  {
+    title:'Backpropagation Through Time',
+    body:`Gradients flow backward through each timestep, accumulating weight updates. <strong>Cross-entropy loss</strong> measures surprise at the true next character. Momentum <span class="ov-tag">β=0.9</span> smooths oscillation. Training runs for <strong>30 epochs</strong> over ~200 sentences with learning rate <span class="ov-tag">0.005</span>.`
+  },
+  {
+    title:'Sampling & Temperature',
+    body:`Logits are divided by temperature <span class="ov-tag">T</span>, then softmaxed into probabilities. <strong>Low T</strong> → near-deterministic (repetitive). <strong>High T</strong> → more random (creative). Repetition penalty reduces logits for recently seen characters. Generation uses a <strong>4-stage pipeline</strong>: initial → refinement (lower T) → exploration (higher T+noise) → clarification.`
+  },
+];
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SECTION 2 — LSTM MODEL
+// ═══════════════════════════════════════════════════════════════════════════
+const VOCAB = " abcdefghijklmnopqrstuvwxyz0123456789.,!?;:'\"()".split('');
+const charToIdx = {};
+VOCAB.forEach((c,i)=>charToIdx[c]=i);
+const VS = VOCAB.length, HS = 32, LR = 0.005, MOM = 0.9;
+
+const rn=()=>(Math.random()-.5)*.1;
+const mat=(r,c)=>Array.from({length:r},()=>Array.from({length:c},rn));
+const vec=n=>Array.from({length:n},rn);
+const zmat=(r,c)=>Array.from({length:r},()=>new Array(c).fill(0));
+const zvec=n=>new Array(n).fill(0);
+
+let Wx=mat(4*HS,VS), Wh=mat(4*HS,HS), b=vec(4*HS);
+let Wy=mat(VS,HS), by=vec(VS);
+let vWx=zmat(4*HS,VS), vWh=zmat(4*HS,HS), vb=zvec(4*HS);
+let vWy=zmat(VS,HS), vby=zvec(VS);
+
+const sig=x=>1/(1+Math.exp(-x));
+const tanh=x=>Math.tanh(x);
+
+function lstmStep(x,hp,cp){
+  const g=new Array(4*HS).fill(0);
+  for(let i=0;i<4*HS;i++){
+    let s=b[i];
+    for(let j=0;j<VS;j++) s+=Wx[i][j]*x[j];
+    for(let j=0;j<HS;j++) s+=Wh[i][j]*hp[j];
+    g[i]=s;
+  }
+  const ig=g.slice(0,HS).map(sig), fg=g.slice(HS,2*HS).map(sig);
+  const cg=g.slice(2*HS,3*HS).map(tanh), og=g.slice(3*HS,4*HS).map(sig);
+  const cn=new Array(HS), hn=new Array(HS);
+  for(let j=0;j<HS;j++){ cn[j]=fg[j]*cp[j]+ig[j]*cg[j]; hn[j]=og[j]*tanh(cn[j]); }
+  return {h:hn,c:cn};
+}
+
+function sampleLogits(logits,T){
+  let mx=-Infinity; for(const v of logits) if(v>mx) mx=v;
+  const ex=new Array(logits.length); let se=0;
+  for(let i=0;i<logits.length;i++){ const v=Math.exp((logits[i]-mx)/T); ex[i]=v; se+=v; }
+  let r=Math.random(),acc=0;
+  for(let i=0;i<ex.length;i++){ acc+=ex[i]/se; if(r<acc) return i; }
+  return ex.length-1;
+}
+
+async function gen(prompt,maxLen,T,noise,rp){
+  let h=zvec(HS), c=zvec(HS);
+  for(const ch of prompt.split('')){
+    const x=new Array(VS).fill(0); x[charToIdx[ch]??charToIdx[' ']]=1;
+    ({h,c}=lstmStep(x,h,c));
+  }
+  let out=prompt, lch=[], rcnt=0, lc='';
+  for(let i=0;i<maxLen;i++){
+    const li=charToIdx[out[out.length-1]]??charToIdx[' '];
+    const x=new Array(VS).fill(0); x[li]=1;
+    ({h,c}=lstmStep(x,h,c));
+    const logits=new Array(VS);
+    for(let k=0;k<VS;k++){
+      let s=by[k]; for(let j=0;j<HS;j++) s+=Wy[k][j]*h[j];
+      logits[k]=s;
+    }
+    if(lch.length) for(let k=0;k<VS;k++) if(lch.includes(VOCAB[k])) logits[k]/=rp;
+    if(noise>0) for(let k=0;k<VS;k++) logits[k]+=(Math.random()-.5)*noise;
+    const ni=sampleLogits(logits,T), nc=VOCAB[ni];
+    out+=nc; lch.push(nc); if(lch.length>10) lch.shift();
+    if(nc===lc) rcnt++; else rcnt=0; lc=nc;
+    if(rcnt>8) break;
+    if(nc==='.'&&out.length>prompt.length+30) break;
+  }
+  return out.replace(/([\)\]\}]){5,}/g,'');
+}
+
+async function generateResponse(prompt){
+  const T=params.temp, N=params.noise, RP=params.repPenalty, ML=params.maxLen;
+  const trace=[];
+  let out;
+
+  out=await gen(prompt, ML, T, N, RP);
+  trace.push({label:'Stage 1 · Initial pass', text:out, meta:`T=${T.toFixed(2)}`});
+
+  out=await gen(out, ML, Math.max(.2,T*.78), N*.4, RP*1.12);
+  trace.push({label:'Stage 2 · Refinement', text:out, meta:'lower temperature'});
+
+  out=await gen(out, ML, T*1.22, N*2.8, RP*.88);
+  trace.push({label:'Stage 3 · Exploration', text:out, meta:'higher noise'});
+
+  out=await gen('clarify: '+out, ML+12, Math.max(.3,T*.82), N*.4, RP*1.1);
+  out=out.replace(/^clarify:\s*/i,'');
+  trace.push({label:'Stage 4 · Clarification', text:out, meta:'final pass'});
+
+  return {text:out, trace};
+}
+
+function trainSeq(seqIdx,targIdx){
+  let h=zvec(HS), c=zvec(HS);
+  const states=[];
+  for(let t=0;t<seqIdx.length;t++){
+    const x=new Array(VS).fill(0); x[seqIdx[t]]=1;
+    const g=new Array(4*HS).fill(0);
+    for(let i=0;i<4*HS;i++){
+      let s=b[i];
+      for(let j=0;j<VS;j++) s+=Wx[i][j]*x[j];
+      for(let j=0;j<HS;j++) s+=Wh[i][j]*h[j];
+      g[i]=s;
+    }
+    const ig=g.slice(0,HS).map(sig), fg=g.slice(HS,2*HS).map(sig);
+    const cg=g.slice(2*HS,3*HS).map(tanh), og=g.slice(3*HS,4*HS).map(sig);
+    const cn=new Array(HS), hn=new Array(HS);
+    for(let j=0;j<HS;j++){ cn[j]=fg[j]*c[j]+ig[j]*cg[j]; hn[j]=og[j]*tanh(cn[j]); }
+    const logits=new Array(VS);
+    for(let k=0;k<VS;k++){ let s=by[k]; for(let j=0;j<HS;j++) s+=Wy[k][j]*hn[j]; logits[k]=s; }
+    states.push({x,i_gate:ig,f_gate:fg,c_gate:cg,o_gate:og,c,c_new:cn,h_new:hn,logits});
+    h=hn; c=cn;
+  }
+  const dWx=zmat(4*HS,VS),dWh=zmat(4*HS,HS),db=zvec(4*HS),dWy=zmat(VS,HS),dby=zvec(VS);
+  let dhn=zvec(HS), dcn=zvec(HS);
+  for(let t=states.length-1;t>=0;t--){
+    const s=states[t], tg=targIdx[t];
+    const dl=new Array(VS), eL=new Array(VS); let se=0;
+    for(let k=0;k<VS;k++){ const v=Math.exp(s.logits[k]-s.logits[tg]); eL[k]=v; se+=v; }
+    for(let k=0;k<VS;k++) dl[k]=(k===tg?(eL[k]/se-1):eL[k]/se);
+    for(let k=0;k<VS;k++){ dby[k]+=dl[k]; for(let j=0;j<HS;j++) dWy[k][j]+=dl[k]*s.h_new[j]; }
+    const dh=new Array(HS);
+    for(let j=0;j<HS;j++){ let s2=0; for(let k=0;k<VS;k++) s2+=dl[k]*Wy[k][j]; dh[j]=s2+dhn[j]; }
+    const dc=new Array(HS);
+    for(let j=0;j<HS;j++) dc[j]=dh[j]*s.o_gate[j]*(1-tanh(s.c_new[j])**2)+dcn[j];
+    const di=new Array(HS),df=new Array(HS),dcg=new Array(HS),dog=new Array(HS);
+    for(let j=0;j<HS;j++){
+      di[j]=dc[j]*s.c_gate[j]*s.i_gate[j]*(1-s.i_gate[j]);
+      df[j]=dc[j]*s.c[j]*s.f_gate[j]*(1-s.f_gate[j]);
+      dcg[j]=dc[j]*s.i_gate[j]*(1-s.c_gate[j]**2);
+      dog[j]=dh[j]*tanh(s.c_new[j])*s.o_gate[j]*(1-s.o_gate[j]);
+    }
+    const dg=[...di,...df,...dcg,...dog];
+    for(let i=0;i<4*HS;i++){
+      db[i]+=dg[i];
+      for(let j=0;j<VS;j++) dWx[i][j]+=dg[i]*s.x[j];
+      const hp=t>0?states[t-1].h_new:zvec(HS);
+      for(let j=0;j<HS;j++) dWh[i][j]+=dg[i]*hp[j];
+    }
+    dhn=zvec(HS); dcn=zvec(HS);
+    for(let j=0;j<HS;j++){
+      let s2=0; for(let i=0;i<4*HS;i++) s2+=dg[i]*Wh[i][j];
+      dhn[j]=s2; dcn[j]=dc[j]*s.f_gate[j];
+    }
+  }
+  for(let i=0;i<4*HS;i++){
+    for(let j=0;j<VS;j++){ vWx[i][j]=MOM*vWx[i][j]+LR*dWx[i][j]; Wx[i][j]-=vWx[i][j]; }
+    for(let j=0;j<HS;j++){ vWh[i][j]=MOM*vWh[i][j]+LR*dWh[i][j]; Wh[i][j]-=vWh[i][j]; }
+    vb[i]=MOM*vb[i]+LR*db[i]; b[i]-=vb[i];
+  }
+  for(let k=0;k<VS;k++){
+    for(let j=0;j<HS;j++){ vWy[k][j]=MOM*vWy[k][j]+LR*dWy[k][j]; Wy[k][j]-=vWy[k][j]; }
+    vby[k]=MOM*vby[k]+LR*dby[k]; by[k]-=vby[k];
+  }
+}
+
+async function trainText(text, epochs=1, onProg=null){
+  const lines=text.split('\n').filter(l=>l.trim().length>2);
+  let total=lines.length*epochs, step=0;
+  for(let e=0;e<epochs;e++){
+    for(const line of lines){
+      const seq=line.split('').map(ch=>charToIdx[ch]??charToIdx[' ']);
+      const tgt=seq.slice(1).concat([charToIdx[' ']]);
+      if(seq.length<2){step++;continue;}
+      trainSeq(seq,tgt); step++;
+      if(onProg) onProg(step/total);
+      await new Promise(r=>setTimeout(r,0));
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SECTION 3 — DATASET
+// ═══════════════════════════════════════════════════════════════════════════
+const DS=[
+  "the universe is vast and mysterious.",
+  "quantum computers use qubits to process information.",
+  "artificial intelligence learns from data.",
+  "neural networks are inspired by the brain.",
+  "creativity is the ability to generate novel ideas.",
+  "science explores the unknown with curiosity.",
+  "philosophy questions the nature of reality.",
+  "technology evolves rapidly and changes society.",
+  "a good story captures the imagination.",
+  "music can express emotions without words.",
+  "mathematics is the language of patterns.",
+  "the future is shaped by today's choices.",
+  "learning requires patience and practice.",
+  "innovation often comes from combining old ideas.",
+  "dreams reflect our subconscious mind.",
+  "language connects people across cultures.",
+  "nature is full of complex systems.",
+  "the human brain is the most complex object known.",
+  "space exploration expands our horizons.",
+  "climate change is a global challenge.",
+  "art captures the essence of human experience.",
+  "meditation can improve focus and well-being.",
+  "history teaches us valuable lessons.",
+  "the internet has revolutionized communication.",
+  "virtual reality creates immersive experiences.",
+  "genetics reveals the code of life.",
+  "sustainable energy is crucial for the future.",
+  "dark matter is one of the biggest mysteries.",
+  "consciousness is difficult to define.",
+  "education empowers individuals and societies.",
+  "travel broadens the mind.",
+  "sports teach teamwork and discipline.",
+  "literature reflects the human condition.",
+  "photography captures moments in time.",
+  "design balances function and aesthetics.",
+  "friendship enriches our lives.",
+  "love is a fundamental human experience.",
+  "time is a precious resource.",
+  "knowledge grows when shared.",
+  "what is the meaning of life?",
+  "how does a computer work?",
+  "why is the sky blue?",
+  "what do you think about ai?",
+  "how can I be more creative?",
+  "what is the best way to learn?",
+  "why do we dream?",
+  "what is consciousness?",
+  "how does gravity work?",
+  "how do black holes form?",
+  "what is time?",
+  "why do we need sleep?",
+  "how can I stay motivated?",
+  "what is love?",
+  "how to be happy?",
+  "why is teamwork important?",
+  "what makes a good leader?",
+  "what is the secret to success?",
+  "why is kindness important?",
+  "hello how are you?",
+  "hi there nice to meet you.",
+  "good morning how did you sleep?",
+  "hey what's up?",
+  "how's it going?",
+  "it's a lovely day today.",
+  "hope you're doing well.",
+  "how's life treating you?",
+  "I believe that kindness matters.",
+  "sometimes silence speaks volumes.",
+  "change is the only constant.",
+  "every ending is a new beginning.",
+  "the journey is more important than the destination.",
+  "patience is a virtue.",
+  "gratitude transforms ordinary moments.",
+  "we are all connected.",
+  "small steps lead to big changes.",
+  "failure is a stepping stone.",
+  "curiosity fuels discovery.",
+  "empathy bridges differences.",
+  "simplicity brings clarity.",
+  "courage is not the absence of fear.",
+  "hope springs eternal.",
+  "creativity thrives in constraints.",
+  "balance is key to well-being.",
+  "listening is an act of love.",
+  "we grow through challenges.",
+  "every day is a gift.",
+  "peace begins with a smile.",
+  "that sounds interesting tell me more.",
+  "I completely agree with you.",
+  "that's a great point.",
+  "I see what you mean.",
+  "can you elaborate on that?",
+  "what do you think about that?",
+  "I never thought of it that way.",
+  "that's fascinating.",
+  "tell me about your day.",
+  "what are your hobbies?",
+  "do you enjoy reading?",
+  "what kind of music do you like?",
+  "what inspires you?",
+  "what makes you happy?",
+  "what are you grateful for today?",
+  "what's your favorite season?",
+  "what's your favorite memory?",
+];
+for(let i=DS.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [DS[i],DS[j]]=[DS[j],DS[i]]; }
+const TRAINTEXT=DS.join('\n');
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SECTION 4 — JS CONSOLE SANDBOX
+// ═══════════════════════════════════════════════════════════════════════════
+let loopIds=[], rafIds=[];
+
+const TEMPLATES = {
+  hello:`// Hello World
+console.log('Hello from the Neuron sandbox!');
+console.log('Time:', new Date().toLocaleTimeString());
+console.log('Random:', Math.random().toFixed(6));
+for(let i=1;i<=5;i++) console.log('  '+i+' × π = '+(i*Math.PI).toFixed(4));`,
+
+  ball:`// Bouncing Ball
+canvas.width=240; canvas.height=180;
+let x=120,y=90,vx=3.2,vy=2.1,r=14;
+const colors=['#C47A52','#7BAE84','#D4AA70','#A8809C'];
+let ci=0;
+setInterval(()=>{
+  ctx.fillStyle='rgba(26,20,16,.22)'; ctx.fillRect(0,0,240,180);
+  x+=vx; y+=vy;
+  if(x-r<0||x+r>240){ vx*=-1; ci=(ci+1)%colors.length; }
+  if(y-r<0||y+r>180){ vy*=-1; ci=(ci+1)%colors.length; }
+  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fillStyle=colors[ci]; ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.15)'; ctx.beginPath();
+  ctx.arc(x-4,y-4,r*.35,0,Math.PI*2); ctx.fill();
+},16);`,
+
+  snake:`// Snake Game — use arrow keys
+canvas.width=240; canvas.height=180;
+const SZ=10, COLS=24, ROWS=18;
+let snake=[{x:12,y:9},{x:11,y:9},{x:10,y:9}], dir={x:1,y:0};
+let food={x:Math.floor(Math.random()*COLS),y:Math.floor(Math.random()*ROWS)};
+let score=0, alive=true;
+document.onkeydown=e=>{
+  if(e.key==='ArrowUp'&&dir.y===0){dir={x:0,y:-1};e.preventDefault();}
+  if(e.key==='ArrowDown'&&dir.y===0){dir={x:0,y:1};e.preventDefault();}
+  if(e.key==='ArrowLeft'&&dir.x===0){dir={x:-1,y:0};e.preventDefault();}
+  if(e.key==='ArrowRight'&&dir.x===0){dir={x:1,y:0};e.preventDefault();}
+};
+setInterval(()=>{
+  if(!alive) return;
+  const head={(x:(snake[0].x+dir.x+COLS)%COLS),(y:(snake[0].y+dir.y+ROWS)%ROWS)};
+  if(snake.some(s=>s.x===head.x&&s.y===head.y)){
+    alive=false;
+    ctx.fillStyle='rgba(196,122,82,.5)'; ctx.fillRect(0,0,240,180);
+    ctx.fillStyle='#F5F0E8'; ctx.font='bold 16px monospace'; ctx.textAlign='center';
+    ctx.fillText('GAME OVER',120,85); ctx.font='11px monospace';
+    ctx.fillText('Score: '+score,120,105);
+    console.log('Game over! Score: '+score);
+    return;
+  }
+  snake.unshift(head);
+  if(head.x===food.x&&head.y===food.y){
+    score++;
+    food={x:Math.floor(Math.random()*COLS),y:Math.floor(Math.random()*ROWS)};
+    console.log('Score: '+score);
+  } else snake.pop();
+  ctx.fillStyle='#1A1410'; ctx.fillRect(0,0,240,180);
+  ctx.fillStyle='#C47A52';
+  snake.forEach((s,i)=>{ ctx.globalAlpha=1-i/snake.length*.6; ctx.fillRect(s.x*SZ,s.y*SZ,SZ-1,SZ-1); });
+  ctx.globalAlpha=1;
+  ctx.fillStyle='#7BAE84'; ctx.fillRect(food.x*SZ,food.y*SZ,SZ-1,SZ-1);
+  ctx.fillStyle='rgba(245,240,232,.7)'; ctx.font='10px monospace'; ctx.textAlign='left';
+  ctx.fillText('Score: '+score, 4, 12);
+},130);`,
+
+  lissajous:`// Lissajous Figure
+canvas.width=240; canvas.height=180;
+ctx.fillStyle='#1A1410'; ctx.fillRect(0,0,240,180);
+let t=0, trail=[];
+setInterval(()=>{
+  const x=120+85*Math.sin(3*t+Math.PI/4);
+  const y=90+70*Math.sin(2*t);
+  trail.push({x,y,h:t*28%360});
+  if(trail.length>200) trail.shift();
+  ctx.fillStyle='rgba(26,20,16,.06)'; ctx.fillRect(0,0,240,180);
+  trail.forEach((p,i)=>{
+    ctx.beginPath(); ctx.arc(p.x,p.y,2.5,0,Math.PI*2);
+    ctx.fillStyle='hsla('+p.h+',70%,65%,'+(i/trail.length)+')';
+    ctx.fill();
+  });
+  t+=0.018;
+},16);`,
+
+  fractal:`// Fractal Tree
+canvas.width=240; canvas.height=180;
+ctx.fillStyle='#1A1410'; ctx.fillRect(0,0,240,180);
+function branch(x,y,angle,len,depth){
+  if(depth===0||len<2) return;
+  const x2=x+Math.cos(angle)*len, y2=y+Math.sin(angle)*len;
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x2,y2);
+  ctx.strokeStyle='hsl('+(28+depth*14)+','+(30+depth*8)+'%,'+(38+depth*9)+'%)';
+  ctx.lineWidth=depth*.75; ctx.stroke();
+  branch(x2,y2,angle-.38,len*.7,depth-1);
+  branch(x2,y2,angle+.38,len*.7,depth-1);
+}
+branch(120,175,-Math.PI/2,38,8);
+console.log('Fractal tree rendered — depth 8, ~256 branches');`
+};
+
+function addConEntry(text, type='log'){
+  const el=document.createElement('div');
+  el.className='con-entry '+type;
+  el.textContent=text;
+  const log=document.getElementById('conLog');
+  log.appendChild(el);
+  log.scrollTop=log.scrollHeight;
+}
+
+function runCode(code){
+  const canvas=document.getElementById('sandboxCanvas');
+  const ctx2=canvas.getContext('2d');
+  const cw=document.getElementById('canvasWrap');
+
+  // check if code uses canvas
+  const usesCanvas=/canvas\.|ctx\./.test(code);
+  cw.classList.toggle('visible', usesCanvas);
+
+  const fakeConsole={
+    log:(...a)=>addConEntry(a.map(v=>typeof v==='object'?JSON.stringify(v):String(v)).join(' '),'log'),
+    warn:(...a)=>addConEntry(a.join(' '),'warn'),
+    error:(...a)=>addConEntry(a.join(' '),'error'),
+  };
+  const safeInterval=(fn,ms)=>{ const id=setInterval(fn,ms); loopIds.push(id); return id; };
+  const safeRAF=(fn)=>{ const id=requestAnimationFrame(fn); rafIds.push(id); return id; };
+
+  try {
+    const fn=new Function('console','canvas','ctx','setInterval','requestAnimationFrame','clearInterval',code);
+    fn(fakeConsole, canvas, ctx2, safeInterval, safeRAF, id=>clearInterval(id));
+  } catch(e){
+    addConEntry('Error: '+e.message, 'error');
+  }
+}
+
+function stopCode(){
+  loopIds.forEach(id=>clearInterval(id)); loopIds=[];
+  rafIds.forEach(id=>cancelAnimationFrame(id)); rafIds=[];
+  addConEntry('All loops stopped.','sys');
+}
+
+function clearConsole(){
+  document.getElementById('conLog').innerHTML='<div class="con-entry sys">Console cleared.</div>';
+}
+
+function runEditorCode(){
+  const code=document.getElementById('codeEditor').value.trim();
+  if(!code) return;
+  stopCode();
+  addConEntry('▶ Running…','sys');
+  runCode(code);
+}
+
+function loadTemplate(name){
+  const code=TEMPLATES[name];
+  if(!code) return;
+  document.getElementById('codeEditor').value=code;
+  stopCode();
+  clearConsole();
+  addConEntry('▶ Running: '+name,'sys');
+  runCode(code);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SECTION 5 — CHAT UI
+// ═══════════════════════════════════════════════════════════════════════════
+function nowTime(){ return new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); }
+
+function parseText(text){
+  // Returns array of {type:'text'|'code', content, lang}
+  const parts=[];
+  const re=/```(\w*)\n?([\s\S]*?)```/g;
+  let last=0, m;
+  while((m=re.exec(text))!==null){
+    if(m.index>last) parts.push({type:'text',content:text.slice(last,m.index)});
+    parts.push({type:'code',lang:m[1]||'js',content:m[2].trim()});
+    last=m.index+m[0].length;
+  }
+  if(last<text.length) parts.push({type:'text',content:text.slice(last)});
+  return parts;
+}
+
+function renderTextNode(text){
+  // Handle inline `code`
+  const frag=document.createDocumentFragment();
+  const parts=text.split(/`([^`]+)`/g);
+  parts.forEach((p,i)=>{
+    if(i%2===1){ const c=document.createElement('code'); c.className='inline-code'; c.textContent=p; frag.appendChild(c); }
+    else if(p) frag.appendChild(document.createTextNode(p));
+  });
+  return frag;
+}
+
+function buildCodeBlock(lang, content){
+  const wrap=document.createElement('div'); wrap.className='code-block';
+  const hdr=document.createElement('div'); hdr.className='code-hdr';
+  const lbl=document.createElement('span'); lbl.className='code-lang'; lbl.textContent=lang||'code';
+  const acts=document.createElement('div'); acts.className='code-actions';
+  const copyBtn=document.createElement('button'); copyBtn.className='code-act-btn'; copyBtn.textContent='copy';
+  copyBtn.onclick=()=>{ navigator.clipboard?.writeText(content); copyBtn.textContent='copied!'; setTimeout(()=>copyBtn.textContent='copy',1800); };
+  const runBtn=document.createElement('button'); runBtn.className='code-act-btn'; runBtn.textContent='run';
+  runBtn.onclick=()=>{
+    document.getElementById('codeEditor').value=content;
+    if(!document.getElementById('consolePanel').classList.contains('closed')) stopCode();
+    else { openConsole(); }
+    setTimeout(()=>{ stopCode(); addConEntry('▶ Running from chat…','sys'); runCode(content); },100);
+  };
+  acts.appendChild(copyBtn); acts.appendChild(runBtn);
+  hdr.appendChild(lbl); hdr.appendChild(acts);
+  const pre=document.createElement('pre'); pre.className='code-pre';
+  const code=document.createElement('code'); code.textContent=content;
+  pre.appendChild(code); wrap.appendChild(hdr); wrap.appendChild(pre);
+  return wrap;
+}
+
+function buildBubble(text){
+  const bubble=document.createElement('div'); bubble.className='bubble';
+  const parts=parseText(text);
+  parts.forEach(p=>{
+    if(p.type==='code'){
+      bubble.appendChild(buildCodeBlock(p.lang, p.content));
+    } else {
+      bubble.appendChild(renderTextNode(p.content));
+    }
+  });
+  return bubble;
+}
+
+function addMsg(text, who, trace=null, isTag=false){
+  const chat=document.getElementById('chatMain');
+  if(isTag){
+    const tag=document.createElement('div'); tag.className='sample-tag'; tag.textContent=text;
+    chat.appendChild(tag); chat.scrollTop=chat.scrollHeight; return;
+  }
+  const wrap=document.createElement('div'); wrap.className='msg '+who;
+  wrap.appendChild(buildBubble(text));
+  const time=document.createElement('span'); time.className='msg-time'; time.textContent=nowTime();
+  wrap.appendChild(time);
+
+  if(trace && reasoningOn && trace.length){
+    const rd=document.createElement('div'); rd.className='reasoning';
+    const det=document.createElement('details');
+    const sum=document.createElement('summary'); sum.textContent='reasoning ('+trace.length+' stages)';
+    det.appendChild(sum);
+    const stages=document.createElement('div'); stages.className='trace-stages';
+    trace.forEach(s=>{
+      const sd=document.createElement('div'); sd.className='trace-stage';
+      const lbl=document.createElement('div'); lbl.className='trace-lbl'; lbl.textContent=s.label+(s.meta?' · '+s.meta:'');
+      const txt=document.createElement('div'); txt.className='trace-txt'; txt.textContent=s.text;
+      sd.appendChild(lbl); sd.appendChild(txt); stages.appendChild(sd);
+    });
+    det.appendChild(stages); rd.appendChild(det); wrap.appendChild(rd);
+  }
+  chat.appendChild(wrap); chat.scrollTop=chat.scrollHeight;
+}
+
+function showTyping(){
+  const t=document.createElement('div'); t.className='typing-bubble'; t.id='typingEl';
+  t.innerHTML='<span></span><span></span><span></span>';
+  const chat=document.getElementById('chatMain');
+  chat.appendChild(t); chat.scrollTop=chat.scrollHeight;
+}
+function hideTyping(){ document.getElementById('typingEl')?.remove(); }
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SECTION 6 — COMMAND HANDLING & CHAT FLOW
+// ═══════════════════════════════════════════════════════════════════════════
+async function handleInput(){
+  const input=document.getElementById('userInput');
+  const text=input.value.trim();
+  if(!text||!trained) return;
+  input.value='';
+
+  // /run command
+  if(text.toLowerCase().startsWith('/run')){
+    const code=text.slice(4).trim();
+    addMsg(text,'user');
+    if(code){
+      openConsole();
+      setTimeout(()=>{ stopCode(); addConEntry('▶ Running from chat…','sys'); runCode(code); },150);
+      addMsg('Running your code in the sandbox ↗','bot');
+    } else {
+      addMsg('Usage: `/run console.log("hello")` — or open the console to write multi-line code.','bot');
+    }
+    return;
+  }
+
+  addMsg(text,'user');
+  document.getElementById('sendBtn').disabled=true;
+  showTyping();
+  try {
+    const {text:ans, trace}=await generateResponse(text);
+    hideTyping();
+    addMsg(ans,'bot',trace);
+  } catch(e){
+    hideTyping();
+    addMsg('Something went wrong generating a response.','bot');
+  }
+  document.getElementById('sendBtn').disabled=false;
+  document.getElementById('userInput').focus();
+}
+
+function clearChat(){
+  const c=document.getElementById('chatMain');
+  c.innerHTML='';
+  addMsg("Fresh start — what's on your mind?",'bot');
+}
+
+async function fineTune(){
+  const text=document.getElementById('ftText').value.trim();
+  if(!text) return;
+  document.getElementById('ftBtn').disabled=true;
+  document.getElementById('ftStatus').textContent='tuning…';
+  await trainText(text,1);
+  document.getElementById('ftStatus').textContent='done ✓';
+  setTimeout(()=>document.getElementById('ftStatus').textContent='',2500);
+  document.getElementById('ftBtn').disabled=false;
+  document.getElementById('ftText').value='';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SECTION 7 — SIDEBAR INIT (PRESETS + SLIDERS + OVERVIEW)
+// ═══════════════════════════════════════════════════════════════════════════
+function initPresets(){
+  const grid=document.getElementById('presetsGrid');
+  Object.entries(PRESETS).forEach(([key,p])=>{
+    const btn=document.createElement('button'); btn.className='preset-btn'; btn.id='preset-'+key;
+    btn.innerHTML=`<span class="pname">${p.label}</span><span class="pdesc">${p.sub}</span>`;
+    btn.onclick=()=>applyPreset(key);
+    grid.appendChild(btn);
+  });
+  applyPreset('balanced');
+}
+
+function applyPreset(key){
+  const p=PRESETS[key];
+  params.temp=p.temp; params.noise=p.noise; params.repPenalty=p.repPenalty; params.maxLen=p.maxLen;
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('preset-'+key)?.classList.add('active');
+  updateSliderDisplays();
+}
+
+function initSliders(){
+  const wrap=document.getElementById('slidersWrap');
+  SLIDERS.forEach(s=>{
+    const row=document.createElement('div'); row.className='slider-row';
+    const lbl=document.createElement('div'); lbl.className='slider-lbl';
+    lbl.innerHTML=`<span>${s.label}</span><span id="val-${s.key}">${s.fmt(params[s.key])}</span>`;
+    const sl=document.createElement('input');
+    sl.type='range'; sl.min=s.min; sl.max=s.max; sl.step=s.step;
+    sl.value=params[s.key]; sl.id='sl-'+s.key;
+    sl.oninput=()=>{
+      params[s.key]=parseFloat(sl.value);
+      document.getElementById('val-'+s.key).textContent=s.fmt(params[s.key]);
+      // deselect preset if user manually adjusts
+      document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+    };
+    row.appendChild(lbl); row.appendChild(sl); wrap.appendChild(row);
+  });
+}
+
+function updateSliderDisplays(){
+  SLIDERS.forEach(s=>{
+    const sl=document.getElementById('sl-'+s.key);
+    const vl=document.getElementById('val-'+s.key);
+    if(sl){ sl.value=params[s.key]; }
+    if(vl){ vl.textContent=s.fmt(params[s.key]); }
+  });
+}
+
+function initOverview(){
+  const wrap=document.getElementById('aiOverview');
+  AI_OVERVIEW.forEach(item=>{
+    const div=document.createElement('div'); div.className='overview-item';
+    div.innerHTML=`<details><summary>${item.title}</summary><div class="ov-body">${item.body}</div></details>`;
+    wrap.appendChild(div);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SECTION 8 — PANEL TOGGLES & MOBILE TABS
+// ═══════════════════════════════════════════════════════════════════════════
+function toggleSidebar(){
+  const sb=document.getElementById('sidebar');
+  const btn=document.getElementById('sbToggle');
+  sb.classList.toggle('closed');
+  btn.classList.toggle('active',!sb.classList.contains('closed'));
+}
+function toggleConsole(){
+  const cp=document.getElementById('consolePanel');
+  const btn=document.getElementById('conToggle');
+  cp.classList.toggle('closed');
+  btn.classList.toggle('active',!cp.classList.contains('closed'));
+}
+function openConsole(){
+  const cp=document.getElementById('consolePanel');
+  if(cp.classList.contains('closed')) toggleConsole();
+}
+
+let mobTab='chat';
+function setMobTab(tab){
+  mobTab=tab;
+  const sb=document.getElementById('sidebar');
+  const cp=document.getElementById('consolePanel');
+  // reset mobile states
+  sb.classList.remove('mob-open');
+  cp.classList.remove('mob-open');
+  document.getElementById('tabChat').classList.toggle('active',tab==='chat');
+  document.getElementById('tabCtrl').classList.toggle('active',tab==='controls');
+  document.getElementById('tabCon').classList.toggle('active',tab==='console');
+  if(tab==='controls') sb.classList.add('mob-open');
+  if(tab==='console')  cp.classList.add('mob-open');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SECTION 9 — AUTO-TRAIN
+// ═══════════════════════════════════════════════════════════════════════════
+async function autoTrain(){
+  const EPOCHS=30;
+  for(let e=1;e<=EPOCHS;e++){
+    await trainText(TRAINTEXT,1,(p)=>{
+      const pct=((e-1+p)/EPOCHS)*100;
+      document.getElementById('trainFill').style.width=pct.toFixed(1)+'%';
+      document.getElementById('trainPct').textContent=Math.floor(pct)+'%';
+    });
+    if(e%10===0){
+      const s=await gen('the meaning of life is',55,.7,.01,1.3);
+      addMsg(`epoch ${e} — "${s.trim()}"`,null,null,true);
+    }
+    await new Promise(r=>setTimeout(r,10));
+  }
+  // Done
+  document.getElementById('trainWrap').classList.add('gone');
+  document.getElementById('statusDot').classList.replace('train','ready');
+  document.getElementById('statusLbl').textContent='Ready';
+  trained=true;
+  const ui=['userInput','clearBtn','sendBtn','ftBtn','ftText'];
+  ui.forEach(id=>{ const el=document.getElementById(id); if(el) el.disabled=false; });
+  addMsg('Training complete. Ask me anything — or try `/run console.log("hello")` to open the sandbox.','bot');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SECTION 10 — INIT
+// ═══════════════════════════════════════════════════════════════════════════
+initPresets();
+initSliders();
+initOverview();
+
+document.getElementById('userInput').addEventListener('keypress',e=>{ if(e.key==='Enter') handleInput(); });
+document.getElementById('reasoningToggle').addEventListener('change',e=>{ reasoningOn=e.target.checked; });
+
+autoTrain();
+</script>
+</body>
+  </html>
